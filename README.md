@@ -135,13 +135,6 @@ log, each with one next step chosen from the pattern in your log:
 - **Trained less than every 10 days** → frequency is the fix.
 - Otherwise → change one variable for 3–4 weeks.
 
-## Upper / Lower / Push / Pull / Legs
-
-**Program → Load Upper/Lower/PPL (shoulder focus)** swaps in a 5-day split with shoulder work on every
-upper-body day (~22 direct delt sets a week, shoulders first on Upper and Push). Lifts you already do
-keep their id, so their history and next-weight suggestions carry straight over, and Push / Pull / Legs
-keep their logged sessions. Everything is editable on the Program tab afterwards.
-
 ## Back up your data
 
 Because everything is stored only on your device, use **Settings → Export data to file** every so often (saves a `.json`). To restore (new phone, cleared browser), use **Import data from file**.
