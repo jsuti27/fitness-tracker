@@ -1,7 +1,7 @@
 // Keeps a copy of the app on the phone so it works fully offline after first
 // load — and, when there IS a connection, makes sure that copy is never what
 // you see in place of a newer version.
-const CACHE = 'health-tracker-v24';
+const CACHE = 'health-tracker-v25';
 const ASSETS = [
   './',
   './index.html',

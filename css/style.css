@@ -284,8 +284,13 @@ button { cursor: pointer; font-family: inherit; }
 
 .prog-edit { border: 1px solid var(--line); border-radius: 15px; padding: 12px; margin-bottom: 10px; background: var(--card); }
 .prog-edit .pe-name { font-weight: 700; margin-bottom: 9px; }
-.pe-row { display: grid; grid-template-columns: 1fr 1.1fr 1fr auto; gap: 8px; align-items: end; }
-.pe-row label { font-size: .7rem; color: var(--muted); font-weight: 600; display: flex; flex-direction: column; gap: 4px; }
+/* Four equal boxes (Sets, Reps, +kg, Rest), then the move/delete buttons on a
+   row of their own. This was a 4-column grid from before Rest existed; with
+   five things in it, Reps and +kg were squeezed too narrow to read "8-12".
+   minmax(0, …) lets the boxes shrink below a number input's built-in width. */
+.pe-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.pe-row label { font-size: .7rem; color: var(--muted); font-weight: 600; display: flex; flex-direction: column; gap: 4px; margin-bottom: 0; }
+.pe-row .pe-actions { grid-column: 1 / -1; justify-content: flex-end; }
 .pe-row input { padding: 9px 8px; font-size: .88rem; }
 .pe-actions { display: flex; gap: 4px; }
 .pe-btn { width: 38px; height: 40px; background: var(--well); border: 0; border-radius: 10px; color: var(--ink-2); font-size: .8rem; }
@@ -370,6 +375,9 @@ button { cursor: pointer; font-family: inherit; }
 
 /* Last ten seconds. Colour carries in peripheral vision where a digit doesn't,
    which is the whole point when you're looking at a dumbbell rack instead. */
+/* display:flex above beats the browser's built-in "hidden means gone", so an
+   idle timer sat at the top of Train as an empty "0:00" bar. */
+.rest-bar[hidden] { display: none; }
 .rest-bar.ending { background: #ffe8ec; border-color: var(--alert); }
 .rest-bar.ending .rest-clock { color: var(--alert); }
 
@@ -542,5 +550,5 @@ button { cursor: pointer; font-family: inherit; }
 
 /* On Program: its own row under the numbers, full width, so long exercise
    names in the list aren't cut off. */
-.pe-alt { display: flex; flex-direction: column; gap: 4px; margin-top: 9px; font-size: .7rem; color: var(--muted); font-weight: 600; }
+.pe-alt { display: flex; flex-direction: column; gap: 4px; margin: 9px 0 0; font-size: .7rem; color: var(--muted); font-weight: 600; }
 .pe-alt select { padding: 9px 8px; font-size: .88rem; }
