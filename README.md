@@ -25,13 +25,30 @@ You need [Node](https://nodejs.org) installed (used only for the dev server + te
 ```bash
 cd builds/health-tracker
 npm run serve      # starts http://localhost:8080
-npm test           # runs the 72-test suite
 ```
 
 Open `http://localhost:8080` in a browser. (A plain server is required because service workers don't run from `file://`.)
 
 > On this machine, if `node` isn't found in your shell, use the full path:
 > `"C:\Program Files\nodejs\node.exe" serve.mjs`
+
+---
+
+## Run the tests
+
+The tests check the app's logic — the progression rule, stalled-lift detection, the weekly
+planner, the muscle mapping, saved data, Google Sheet sync and the offline service worker.
+They need [Node](https://nodejs.org) 22 or newer and nothing else: no `npm install`.
+
+From the repo folder:
+
+```bash
+node --test
+```
+
+Every line should start with `✔`, ending in a summary with `fail 0`. Run them before every
+push. The files live in `tests/`, one per module (`tests/plan.test.mjs` covers `js/plan.js`,
+and so on).
 
 ---
 
