@@ -187,9 +187,13 @@
         <p id="reset-note" class="note"></p>
       </div>
 
-      <p class="subtle center foot">Gym Log · <span id="app-version">health-tracker-v21</span> · on-device</p>
+      <p class="subtle center foot">Gym Log · <span id="app-version">health-tracker-v22</span> · on-device</p>
     </section>
   </main>
+
+  <!-- Shown once after the app updates itself, so "did my change go live?"
+       has an answer without digging through Settings for the version. -->
+  <div id="update-toast" class="update-toast" role="status" hidden></div>
 
   <nav class="tabbar">
     <button class="tab active" data-screen="train" data-title="Train"><span class="icn">🏋️</span><span>Train</span></button>

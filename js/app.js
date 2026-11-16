@@ -11,9 +11,14 @@ import { attachChartTip } from './chart-tip.js';
 import {
   todayISO, formatDate, shortDate, daysBetween, addDays,
   programWeek, sessionSetCount, exerciseProgression, bestSet, weeklyVolume,
+  updateNotice,
 } from './calculations.js';
 import { lineChartSVG, groupedBarChartSVG, progressionChartSVG } from './charts.js';
 import { $, setText, flash, chartColors, dayColors, escapeHtml, escapeAttr, cssEscape } from './dom.js';
+
+// Read before anything renders: the first render seeds a default program, so
+// afterwards a brand-new install and a long-standing one look the same.
+const hadDataAtLaunch = localStorage.getItem('ht.program') !== null;
 
 const store = createStorage(localStorage);
 const sync = createSync({ store });
@@ -600,8 +605,12 @@ function wireSettings() {
   $('reset-btn').addEventListener('click', () => {
     if (confirm('Erase ALL data — macro logs, targets, and workouts? This cannot be undone.')) {
       const theme = localStorage.getItem('ht.theme');
+      // Kept for the same reason as the theme: it describes the app, not your
+      // training. Wiping it would also hide the next "Updated" message.
+      const version = localStorage.getItem(VERSION_KEY);
       localStorage.clear();
       if (theme) localStorage.setItem('ht.theme', theme);
+      if (version) localStorage.setItem(VERSION_KEY, version);
       flash('reset-note', 'All data erased.', true);
       renderSettings();     }
   });
@@ -625,6 +634,27 @@ function wireTheme() {
             if ($('prog-select').options.length) renderProgressionChart();
     });
   });
+}
+
+// ============================================================ UPDATES
+// The service worker fetches new code whenever there's a connection, so an
+// update just arrives on the next open. This is the only sign that it did.
+// Lives outside the backup file — it's about this install, not your data.
+const VERSION_KEY = 'ht.lastVersion';
+
+function announceUpdate() {
+  const current = $('app-version').textContent.trim();
+  // Installs from before this feature have no stored version but do have a
+  // program — those are updating too, and should hear about it this once.
+  const previous = localStorage.getItem(VERSION_KEY) || (hadDataAtLaunch ? 'earlier' : null);
+  const label = updateNotice(previous, current);
+  localStorage.setItem(VERSION_KEY, current);
+  if (!label) return;
+
+  const toast = $('update-toast');
+  toast.textContent = `Updated to ${label} ✓`;
+  toast.hidden = false;
+  setTimeout(() => { toast.hidden = true; }, 4000);
 }
 
 // ============================================================ SHARED
@@ -655,6 +685,7 @@ wireNav();
 // Train is the screen the app opens on, so it has to render itself at start —
 // nothing else triggers it now the macros tab is gone.
 renderTrain();
+announceUpdate();
 
 // Push anything logged while offline as soon as we can.
 flushSync();

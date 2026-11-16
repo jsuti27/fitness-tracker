@@ -136,3 +136,13 @@ export function exerciseProgression(sessions, exerciseName, exerciseId = null) {
       };
     });
 }
+
+// What to announce after an update: "v22" when the version this phone last
+// ran differs from the one running now, otherwise null. No previous version
+// means a first install — nothing was "updated" from its point of view, so
+// say nothing.
+export function updateNotice(previous, current) {
+  if (!previous || !current || previous === current) return null;
+  const m = /v\d+$/.exec(current);
+  return m ? m[0] : current;
+}
