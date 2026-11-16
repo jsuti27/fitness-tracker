@@ -1,4 +1,11 @@
 /**
+ * @OnlyCurrentDoc
+ *
+ * The line above is an instruction to Google, not a comment for people: it
+ * limits this script to the ONE spreadsheet it lives in. Without it, Google
+ * grants the script access to every spreadsheet in your Drive, which it has
+ * never needed. Leave it in this top comment — it is only read from here.
+ *
  * Receives logged gym sessions from the Macros & Gym app and writes them into
  * this spreadsheet — one row per set.
  *

@@ -105,6 +105,7 @@ Go back to your Sheet — a `Sets` tab should have appeared with your sessions i
 | Browser check returns HTML, not `{"ok":true...}` | The deployment isn't public — redo Step 4 with *Who has access: Anyone* |
 | Nothing appears in the Sheet | Make sure you deployed from the script *inside that Sheet*, not a standalone project |
 | Changed the script since deploying | **Deploy → Manage deployments → ✏️ → Version: New version → Deploy.** Editing the code alone doesn't update the live URL |
+| Sync stopped right after updating the script | The new, narrower permission hasn't been approved yet — do step 5 of [Updating an existing setup](#updating-an-existing-setup-do-this-once-per-script-change) |
 
 ---
 
@@ -159,7 +160,33 @@ without planning.
 Like the Program tab, it is **rewritten whole** on every change, so edit your
 plan in the app, not in the sheet.
 
-### Updating an existing setup (do this once)
+Until the script is updated (below), everything else keeps syncing as normal.
+Settings will show *"Plan not saved — update the Apps Script"* until the new
+script is live.
+
+---
+
+## What the script is allowed to touch
+
+The script starts with a line reading `@OnlyCurrentDoc`. That tells Google the
+script may only read and write **the spreadsheet it lives in** — your Gym Log
+sheet — and nothing else in your Drive.
+
+Earlier versions didn't have that line, so Google gave the script the default,
+much wider permission: *"See, edit, create and delete all your Google Sheets
+spreadsheets"*. The script never used it, but it was there. With the line in
+place the permission Google asks for is the narrow one: *"View and manage
+spreadsheets that this application has been installed in"*.
+
+Think of it as swapping a master key to the whole filing room for a key to one
+cabinet. Nothing about how the app syncs changes.
+
+Because the permission is different, **Google will ask you to authorise the
+script once more** when you update it. The steps below include that.
+
+---
+
+## Updating an existing setup (do this once per script change)
 
 If sync is already working, you only need to swap in the new script:
 
@@ -167,8 +194,27 @@ If sync is already working, you only need to swap in the new script:
 2. Before deleting anything, **copy your `SECRET` line** (`var SECRET = '...'`).
 3. Select everything, delete it, and paste in the new `Code.gs` from this folder.
 4. Put your `SECRET` line back exactly as it was. Save (💾).
-5. **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy.**
+5. **Re-authorise with the narrower permission.** In the toolbar, set the
+   function dropdown (next to ▶ Run / Debug) to **`doGet`** and click **▶ Run**.
+   - Google shows **Authorization required** → **Review permissions** → pick
+     your account.
+   - On **"Google hasn't verified this app"**, click **Advanced → Go to (your
+     project name) (unsafe)** — expected, same as the first time, because the
+     script is your own.
+   - The permission listed should now be *"View and manage spreadsheets that
+     this application has been installed in"*. Click **Allow**.
+   - If no prompt appears and it just runs, carry on to step 6 — Google will
+     ask at the deploy step instead.
+6. **Deploy → Manage deployments → ✏️ (edit) → Version: New version → Deploy.**
    The URL stays the same, so there's nothing to change in the app.
+7. Check it: in the app, **Settings → Sync now**. It should finish with
+   *"synced ✓"* and no error underneath.
 
-Until you do this, everything else keeps syncing as normal. Settings will show
-*"Plan not saved — update the Apps Script"* until the new script is live.
+**Optional — hand back the old master key.** Updating the script stops it
+*asking* for access to all your spreadsheets, but the wide permission you
+granted the first time can stay on your Google account until you remove it. To
+clear it: go to <https://myaccount.google.com/connections>, find the script by
+its project name, and **Delete all connections**. Then repeat step 5 so it is
+authorised again with only the narrow permission, and run **Sync now** to
+confirm. If sync fails afterwards with *"Got a Google web page instead of the
+script"*, step 5 wasn't completed — run it again.
