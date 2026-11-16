@@ -6,7 +6,7 @@
  * grants the script access to every spreadsheet in your Drive, which it has
  * never needed. Leave it in this top comment — it is only read from here.
  *
- * Receives logged gym sessions from the Macros & Gym app and writes them into
+ * Receives logged gym sessions from the Gym Log app and writes them into
  * this spreadsheet — one row per set.
  *
  * Idempotent: rows are keyed on Date|Day|Exercise|Set. Sending the same session

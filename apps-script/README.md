@@ -77,7 +77,7 @@ Quick check: paste that URL into a browser tab. You should see
 
 ## Step 6 — Point the app at it
 
-1. Open the Macros & Gym app → **Settings** → **Google Sheet sync**.
+1. Open the Gym Log app → **Settings** → **Google Sheet sync**.
 2. Paste the **Web app URL** into the URL box.
 3. Type the same **SECRET** you set in Step 3 into the Secret box.
 4. Tap **Save sync settings**.
@@ -151,7 +151,7 @@ without planning.
 |---|---|
 | Week of | The Monday of that week |
 | Date / Weekday | The day itself |
-| Planned | The workout you committed to (Upper, Push, …) |
+| Planned | The workout you committed to (Push, Pull, …) |
 | Logged | What you actually logged that day, if anything |
 | Status | `done`, `missed`, `today`, `planned` or `bonus` |
 | Reason | For missed days: Work, Tired, Sick, Social, Travel, Sore or Other |

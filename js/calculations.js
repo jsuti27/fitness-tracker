@@ -11,8 +11,8 @@ export function daysBetween(aStr, bStr) {
   return Math.round((Date.UTC(by, bm - 1, bd) - Date.UTC(ay, am - 1, ad)) / MS_PER_DAY);
 }
 
-// The phone's local date. toISOString() is UTC, which in Melbourne filed any
-// session logged before ~10am under the previous day.
+// The phone's local date. toISOString() is UTC, which in timezones ahead of
+// UTC files a morning session under the previous day.
 export function todayISO(now = new Date()) {
   return localISO(now);
 }
