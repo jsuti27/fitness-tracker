@@ -7,6 +7,7 @@
 
 import { parseRepRange, DEFAULT_INCREMENT } from './program.js';
 import { restFor } from './rest-timer.js';
+import { pairFor } from './alternates.js';
 import { $, setText, flash, escapeAttr, escapeHtml, dayColors } from './dom.js';
 
 export function createProgramScreen({ store, onProgramChange }) {
@@ -37,6 +38,23 @@ export function createProgramScreen({ store, onProgramChange }) {
       return;
     }
 
+    // "Alternate with" only makes sense with something to alternate with.
+    // pairFor (not the raw field) decides what shows as selected, so a link
+    // left dangling by an old import reads as "none" instead of a blank box.
+    const altPicker = ex => {
+      if (list.length < 2) return '';
+      const partner = pairFor(list, ex);
+      const options = list.filter(other => other.id !== ex.id).map(other =>
+        `<option value="${escapeAttr(other.id)}"${partner && partner.id === other.id ? ' selected' : ''}>${escapeHtml(other.name)}</option>`
+      ).join('');
+      return `
+        <label class="pe-alt">Alternate with
+          <select data-field="alternateWith" aria-label="Alternate ${escapeAttr(ex.name)} with">
+            <option value="">— none (every session) —</option>${options}
+          </select>
+        </label>`;
+    };
+
     $('program-list').innerHTML = list.map((ex, i) => `
       <div class="prog-edit" data-id="${escapeAttr(ex.id)}">
         <input type="text" class="pe-name" value="${escapeAttr(ex.name)}" data-field="name" aria-label="Exercise name" />
@@ -50,7 +68,7 @@ export function createProgramScreen({ store, onProgramChange }) {
             <button type="button" class="pe-btn" data-move="1" ${i === list.length - 1 ? 'disabled' : ''} title="Move down">▼</button>
             <button type="button" class="pe-btn pe-del" title="Delete">🗑</button>
           </span>
-        </div>
+        </div>${altPicker(ex)}
       </div>`).join('');
   }
 
@@ -149,6 +167,18 @@ export function createProgramScreen({ store, onProgramChange }) {
       if (!row || !input.dataset.field) return;
       const field = input.dataset.field;
       let value = input.value;
+
+      // Not a plain field: it has to be written to both exercises at once, so
+      // it goes through its own storage method rather than updateExercise.
+      if (field === 'alternateWith') {
+        store.setAlternate(programDay, row.dataset.id, value || null);
+        flash('program-note', value
+          ? 'Saved ✓ Train will show whichever of the two is due.'
+          : 'Saved ✓ Both show every session again.');
+        renderProgram();
+        onProgramChange();
+        return;
+      }
 
       if (field === 'name') {
         value = value.trim();

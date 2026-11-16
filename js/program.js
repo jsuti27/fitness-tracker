@@ -76,6 +76,10 @@ export function seedProgram(source, days = DEFAULT_DAY_TYPES) {
   const out = {};
   for (const day of days) {
     out[day] = (source[day] || []).map(ex => ({
+      // Carry every other setting across untouched. Listing fields by hand
+      // here used to drop rest times (and would drop "alternates with") from
+      // any program that was pasted in or backfilled.
+      ...ex,
       id: ex.id || newExerciseId(),
       name: ex.name,
       targetSets: ex.targetSets,

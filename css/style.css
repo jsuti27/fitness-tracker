@@ -530,3 +530,17 @@ button { cursor: pointer; font-family: inherit; }
   box-shadow: 0 6px 20px rgba(0,0,0,.25);
 }
 .update-toast[hidden] { display: none; }
+
+/* Alternating exercises. On Train: a quiet line saying the other one exists,
+   with "swap" as a text link but a full-height tap target — it sits right
+   above the weight boxes, where a fat-fingered miss is likely. */
+.alt-line { font-size: .76rem; color: var(--muted); margin: -4px 0 8px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.alt-swap {
+  background: none; border: 0; padding: 10px 8px; margin: -10px 0;
+  color: var(--training); font-size: .76rem; font-weight: 700; text-decoration: underline;
+}
+
+/* On Program: its own row under the numbers, full width, so long exercise
+   names in the list aren't cut off. */
+.pe-alt { display: flex; flex-direction: column; gap: 4px; margin-top: 9px; font-size: .7rem; color: var(--muted); font-weight: 600; }
+.pe-alt select { padding: 9px 8px; font-size: .88rem; }

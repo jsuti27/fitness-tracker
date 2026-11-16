@@ -22,6 +22,18 @@ const KEYS = {
   planDirty: 'ht.planDirty',
 };
 
+// Remove the "alternates with" link from every exercise that is one of `ids`
+// or points at one of them. The field is deleted rather than set to null, so
+// an unpaired exercise is stored exactly as it was before the feature existed.
+function unlink(list, ids) {
+  return list.map(ex => {
+    if (!('alternateWith' in ex)) return ex;
+    if (!ids.includes(ex.id) && !ids.includes(ex.alternateWith)) return ex;
+    const { alternateWith, ...rest } = ex;
+    return rest;
+  });
+}
+
 // A session is identified by the day it was done and which day type it was.
 export const sessionKey = (date, day) => `${date}|${day}`;
 
@@ -79,7 +91,27 @@ export function createStorage(backend) {
     },
     deleteExercise(day, id) {
       const program = this.loadProgram();
-      program[day] = (program[day] || []).filter(ex => ex.id !== id);
+      // Its alternate (if any) goes back to being an ordinary lift, rather
+      // than keeping a link to something that no longer exists.
+      program[day] = unlink((program[day] || []).filter(ex => ex.id !== id), [id]);
+      this.saveProgram(program);
+      return program;
+    },
+    // Link two exercises on a day as alternates (see alternates.js), or pass
+    // partnerId = null to unlink. Both sides are always written together, and
+    // anything either of them was paired with before is freed — an exercise
+    // can only alternate with one other.
+    setAlternate(day, id, partnerId) {
+      const program = this.loadProgram();
+      const list = unlink(program[day] || [], [id, partnerId].filter(Boolean));
+      const valid = partnerId && partnerId !== id
+        && list.some(ex => ex.id === id) && list.some(ex => ex.id === partnerId);
+      program[day] = valid
+        ? list.map(ex =>
+            ex.id === id ? { ...ex, alternateWith: partnerId }
+            : ex.id === partnerId ? { ...ex, alternateWith: id }
+            : ex)
+        : list;
       this.saveProgram(program);
       return program;
     },

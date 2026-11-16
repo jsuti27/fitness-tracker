@@ -7,6 +7,7 @@ import { createProgramScreen } from './program-screen.js';
 import { createPlanScreen } from './plan-screen.js';
 import { stallFor, liftHistory } from './stalls.js';
 import { weeklyMuscleSets, weekOf, TARGET } from './muscles.js';
+import { visibleExercises } from './alternates.js';
 import { attachChartTip } from './chart-tip.js';
 import {
   todayISO, formatDate, shortDate, daysBetween, addDays,
@@ -31,6 +32,12 @@ let sessionDate = todayISO();
 const num = el => (el.value === '' ? null : Number(el.value));
 
 let selectedDay = 'Push';
+
+// Which alternates you swapped in by hand, as "date|day|exerciseId". Kept only
+// while the app is open: once a set is logged the log itself says which of the
+// pair you did, so there is nothing worth remembering past that.
+const swappedIn = new Set();
+const swapKey = id => `${sessionDate}|${selectedDay}|${id}`;
 
 // The Program screen owns its own day selection; it tells us when the template
 // changed so the Train screen can re-render against it.
@@ -87,7 +94,11 @@ function renderSessionForm() {
     return;
   }
 
-  $('session-form').innerHTML = exercises.map(ex => {
+  // For alternating pairs (Push A / Push B) only the one that's due is listed.
+  // Everything else comes back exactly as it is in the program.
+  const visible = visibleExercises(exercises, sessions, saved, sessionDate, id => swappedIn.has(swapKey(id)));
+
+  $('session-form').innerHTML = visible.map(({ ex, partner, canSwap }) => {
     // Two entries: the last one to suggest from, and the one before it so
     // rep-only progress at the same weight can be told apart from a stall.
     const history = lastEntriesFor(sessions, ex.id, ex.name, 2);
@@ -151,6 +162,14 @@ function renderSessionForm() {
       </div>`;
     }).join('');
 
+    // Says the other one exists — otherwise a lift quietly missing from the
+    // day looks like a bug. No swap link when both are already on screen.
+    const altLine = partner
+      ? `<div class="alt-line">⇄ alternates with ${escapeHtml(partner.name)}${canSwap
+          ? ` · <button type="button" class="alt-swap" data-show="${escapeAttr(partner.id)}" data-hide="${escapeAttr(ex.id)}">swap</button>`
+          : ''}</div>`
+      : '';
+
     const note = (logged && logged.note) || '';
     return `
       <div class="exercise" data-ex-id="${escapeAttr(ex.id)}">
@@ -158,6 +177,7 @@ function renderSessionForm() {
           <span class="exercise-name">${escapeHtml(ex.name)}</span>
           <span class="exercise-target">${ex.targetSets} × ${escapeHtml(ex.repRange)}</span>
         </div>
+        ${altLine}
         ${lastLine}
         ${stallLine}
         ${lastNote}
@@ -178,7 +198,16 @@ let saveTimer = null;
 function scheduleSave() {
   setText('session-status', 'Saving…');
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveSessionFromForm, 400);
+  saveTimer = setTimeout(() => { saveTimer = null; saveSessionFromForm(); }, 400);
+}
+
+// Anything typed in the last moment is written now rather than in 400ms. Used
+// before the form is rebuilt, which would otherwise throw those keystrokes away.
+function saveNowIfPending() {
+  if (saveTimer == null) return;
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  saveSessionFromForm();
 }
 
 function saveSessionFromForm() {
@@ -239,6 +268,15 @@ function wireSessionForm() {
   });
 
   form.addEventListener('click', e => {
+    const swap = e.target.closest('.alt-swap');
+    if (swap) {
+      saveNowIfPending();
+      swappedIn.delete(swapKey(swap.dataset.hide));
+      swappedIn.add(swapKey(swap.dataset.show));
+      renderSessionForm();
+      return;
+    }
+
     const btn = e.target.closest('.note-toggle');
     if (!btn) return;
     const ta = form.querySelector(`textarea[data-ex-id="${cssEscape(btn.dataset.exId)}"]`);
