@@ -114,6 +114,63 @@ test('nothing is sent without a URL, or when there is nothing to send', async ()
   assert.equal(calls.length, 0);
 });
 
+// Queues `count` sessions on consecutive days, all with one logged set.
+function queueSessions(store, sync, count) {
+  const keys = [];
+  for (let i = 0; i < count; i++) {
+    const date = new Date(Date.UTC(2026, 8, 1 + i)).toISOString().slice(0, 10);
+    store.addSession(session(date, 'Push', 'Lat Pulldown', [[50, 10]]));
+    sync.enqueue(date, 'Push');
+    keys.push(`${date}|Push`);
+  }
+  return keys;
+}
+
+test('sessions go up in batches of 20, not one request each', async () => {
+  // Each request costs Google ~3.5s of start-up no matter its size, so a full
+  // "Sync now" of 57 sessions one-by-one took ~5 minutes — long enough for a
+  // phone to freeze the app part-way and fail every send left.
+  const { store, sync, calls } = setup(currentScript);
+  queueSessions(store, sync, 25);
+
+  const result = await sync.flush();
+
+  assert.deepEqual({ sent: result.sent, failed: result.failed }, { sent: 25, failed: 0 });
+  assert.equal(calls.length, 2, '20 + 5');
+  assert.equal(calls[0].body.rows.length, 20);
+  assert.equal(calls[1].body.rows.length, 5);
+  assert.equal(calls[0].body.secret, 's3cret');
+  assert.equal('kind' in calls[0].body, false, 'a plain sets request, which every script version accepts');
+  assert.deepEqual(store.loadSyncQueue(), []);
+});
+
+test('a failed batch keeps only its own sessions queued', async () => {
+  let n = 0;
+  const { store, sync } = setup(() => (++n === 2 ? new TypeError('Failed to fetch') : { ok: true }));
+  const keys = queueSessions(store, sync, 25);
+
+  const result = await sync.flush();
+
+  assert.deepEqual({ sent: result.sent, failed: result.failed }, { sent: 20, failed: 5 });
+  assert.deepEqual(store.loadSyncQueue(), keys.slice(20), 'the first batch landed; the second waits');
+  assert.match(store.loadSyncError(), /Failed to fetch/);
+});
+
+test('a deleted session still goes on its own, alongside a batch', async () => {
+  const { store, sync, calls } = setup(currentScript);
+  queueSessions(store, sync, 2);
+  sync.enqueue('2026-11-16', 'Pull');   // queued, but no such session: deleted
+
+  const result = await sync.flush();
+
+  assert.equal(result.sent, 3);
+  const del = calls.filter(c => c.body.deleted === true);
+  assert.equal(del.length, 1);
+  assert.equal(del[0].body.date, '2026-11-16');
+  assert.equal(del[0].body.day, 'Pull');
+  assert.deepEqual(store.loadSyncQueue(), []);
+});
+
 test('sessionRows: one row per logged set, the note once, and an in-range flag', () => {
   const program = { Pull: [{ id: 'ex_lp', name: 'Lat Pulldown', targetSets: 3, repRange: '8-12', increment: 5 }] };
   const s = session('2026-11-16', 'Pull', 'Lat Pulldown', [[50, 10], [50, 7], [null, null]], { id: 'ex_lp', note: 'elbow ok' });

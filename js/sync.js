@@ -77,28 +77,57 @@ export function sessionRows(session, program) {
   return rows;
 }
 
+// Sessions per request. 57 sessions (795 sets, ~100 KB) went in one request in
+// 10s, so 20 is well inside Google's limits — but small enough that a request
+// stays quick as the history grows, and one failure only holds back 20.
+const BATCH_SIZE = 20;
+
 export function createSync({ store, fetchImpl, pauseImpl }) {
   const doFetch = fetchImpl || (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
   // Injectable so tests don't actually wait.
   const pause = pauseImpl || (ms => new Promise(r => setTimeout(r, ms)));
 
-  async function sendSession(key, settings, program) {
+  // A session deleted after being queued. Tell the sheet to clear its rows
+  // rather than silently leaving them there — otherwise the sheet drifts away
+  // from the app and you can never trust it. The script clears one date+day
+  // per request, so these can't share a batch.
+  async function sendDeletion(key, settings) {
     const [date, day] = key.split('|');
-    const session = store.getSession(date, day);
+    const res = await doFetch(settings.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ secret: settings.secret, key, rows: [], deleted: true, date, day }),
+    });
+    return checkReply(res);
+  }
 
-    // The session was deleted after being queued. Tell the sheet to clear its
-    // rows rather than silently leaving them there — otherwise the sheet drifts
-    // away from the app and you can never trust it.
-    const rows = session ? sessionRows(session, program) : [];
-    const deleted = !session;
+  // Several sessions' sets in ONE request. Each request costs Google ~3.5s of
+  // start-up however small it is, while the rows themselves are cheap — 10
+  // sessions took the same 3.8s as 1. Sending one session per request made a
+  // full "Sync now" of 57 sessions take ~5 minutes, long enough for a phone to
+  // freeze the app part-way and fail every send still waiting.
+  //
+  // The script already keys each row on Date|Day|Exercise|Set, so rows from
+  // many sessions can share one request with no script change.
+  async function sendBatch(keys, settings, program) {
+    const rows = [];
+    for (const key of keys) {
+      const [date, day] = key.split('|');
+      const session = store.getSession(date, day);
+      if (session) rows.push(...sessionRows(session, program));
+    }
     const res = await doFetch(settings.url, {
       method: 'POST',
       // text/plain keeps this a "simple" request. Apps Script web apps do not
       // answer CORS preflights, so an application/json body would be blocked.
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ secret: settings.secret, key, rows, deleted, date, day }),
+      body: JSON.stringify({ secret: settings.secret, rows }),
     });
+    return checkReply(res);
+  }
 
+  // Turns the script's answer into success or a readable error.
+  async function checkReply(res) {
     if (!res) throw new Error('No response from the sheet');
     if (res.ok === false) throw new Error(`Sheet returned HTTP ${res.status ?? '?'}`);
 
@@ -222,21 +251,34 @@ export function createSync({ store, fetchImpl, pauseImpl }) {
         }
       }
 
+      // Sessions that still exist go up in batches; deleted ones one at a time.
+      const live = [];
+      const sends = [];
       for (const key of queue) {
+        const [date, day] = key.split('|');
+        if (store.getSession(date, day)) live.push(key);
+        else sends.push({ keys: [key], send: () => sendDeletion(key, settings) });
+      }
+      for (let i = 0; i < live.length; i += BATCH_SIZE) {
+        const keys = live.slice(i, i + BATCH_SIZE);
+        sends.push({ keys, send: () => sendBatch(keys, settings, program) });
+      }
+
+      for (const { keys, send } of sends) {
         try {
           // Apps Script throttles rapid successive writes to the same sheet,
           // which showed up as some sessions failing on a multi-session sync.
           // A short gap between sends avoids it.
           if (!first) await pause(600);
           first = false;
-          await sendSession(key, settings, program);
-          store.dequeueSync(key);
-          sent += 1;
+          await send();
+          keys.forEach(key => store.dequeueSync(key));
+          sent += keys.length;
         } catch (err) {
-          // Leave it queued. It goes again on next save, app open, or reconnect.
-          // Keep the message — without it a failure is undiagnosable on a phone,
-          // where there is no console to read.
-          failed += 1;
+          // Leave them queued. They go again on next save, app open, or
+          // reconnect. Keep the message — without it a failure is
+          // undiagnosable on a phone, where there is no console to read.
+          failed += keys.length;
           lastError = err && err.message ? err.message : String(err);
         }
       }
