@@ -616,6 +616,57 @@ function wireSettings() {
       : `${sent} session${sent === 1 ? '' : 's'} synced ✓`, failed > 0);
   });
 
+  // "Failed to fetch" is all a browser will say when a request is blocked, and
+  // a phone has no console to dig further. This runs a handful of small checks
+  // and prints each result on screen, so the step that breaks is visible.
+  // Nothing here writes to the sheet: the sends carry an empty list of sets.
+  $('sync-test').addEventListener('click', async () => {
+    const s = store.loadSyncSettings();
+    const box = $('sync-diag');
+    const lines = [];
+    const show = line => {
+      lines.push(line);
+      box.textContent = lines.join('\n');
+      box.classList.remove('hidden');
+    };
+
+    show(`App: ${$('app-version').textContent.trim()} · online: ${navigator.onLine ? 'yes' : 'NO'}`);
+    if (!s.url) { show('No URL saved — paste it above and tap Save first.'); return; }
+    // Show the ends of the URL rather than all of it — enough to spot a wrong
+    // or truncated link without filling the screen.
+    show(`URL: ${s.url.slice(0, 38)}…${s.url.slice(-10)} (${s.url.length} chars)`);
+    show(`Secret: ${s.secret.length} characters`);
+
+    // One check: time it, and report either the reply or the exact error.
+    const check = async (label, url, init) => {
+      const started = Date.now();
+      try {
+        const res = await fetch(url, init);
+        // An opaque (no-cors) reply can't be read — reaching it is the result.
+        const body = res.type === 'opaque' ? '(reached; reply hidden)' : (await res.text()).trim().slice(0, 70);
+        show(`${label}: OK ${res.status} in ${Date.now() - started}ms → ${body}`);
+      } catch (err) {
+        show(`${label}: FAILED after ${Date.now() - started}ms → ${err.name}: ${err.message}`);
+      }
+    };
+    const post = secret => ({
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ secret, rows: [] }),
+    });
+
+    show('Testing…');
+    // 1. Can the app reach Google at all? (no-cors: doesn't need permission to read)
+    await check('1 Internet', 'https://www.google.com/generate_204', { mode: 'no-cors' });
+    // 2. Can it read from the script? Same as opening the URL in a browser.
+    await check('2 Read script', s.url, { method: 'GET' });
+    // 3. Can a send reach the script, ignoring whether the reply is readable?
+    await check('3 Send (blind)', s.url, { ...post('connection-test'), mode: 'no-cors' });
+    // 4. A real sync's shape with your secret — what Sync now does.
+    await check('4 Send (real)', s.url, post(s.secret));
+    show('Done. Screenshot this and send it over.');
+  });
+
   $('export-btn').addEventListener('click', () => {
     const blob = new Blob([store.exportJSON()], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
